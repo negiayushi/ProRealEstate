@@ -34,10 +34,11 @@ test('unknown routes return 404 JSON', async () => {
 });
 
 test('protected routes reject requests without a session', async () => {
-  for (const path of ['/api/listings/mine', '/api/listings/inquiries/received', '/api/auth/me']) {
+  for (const path of ['/api/listings/mine', '/api/listings/favorites', '/api/listings/inquiries/received', '/api/auth/me']) {
     assert.equal((await fetch(base + path)).status, 401, path);
   }
   assert.equal((await post('/api/listings', { title: 'x' })).status, 401);
+  assert.equal((await post('/api/listings/abc/favorite', {})).status, 401);
   assert.equal((await fetch(`${base}/api/listings/abc`, { method: 'DELETE' })).status, 401);
 });
 

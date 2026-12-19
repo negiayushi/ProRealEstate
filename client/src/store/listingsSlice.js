@@ -3,6 +3,8 @@ import api, { errMsg } from '../api';
 
 export const DEFAULT_FILTERS = {
   listingType: '',
+  propertyType: '',
+  amenities: [],
   furnished: '',
   minPrice: '',
   maxPrice: '',
@@ -13,13 +15,14 @@ export const DEFAULT_FILTERS = {
   locationLabel: '',
 };
 
-const FILTER_KEYS = ['listingType', 'furnished', 'minPrice', 'maxPrice'];
+const FILTER_KEYS = ['listingType', 'propertyType', 'furnished', 'minPrice', 'maxPrice'];
 
 function filterParams(f) {
   const p = {};
   FILTER_KEYS.forEach((k) => {
     if (f[k] !== '' && f[k] != null) p[k] = f[k];
   });
+  if (f.amenities?.length) p.amenities = f.amenities.join(',');
   if (f.lat != null && f.lng != null) {
     p.lat = f.lat;
     p.lng = f.lng;
@@ -58,6 +61,14 @@ export const fetchListing = createAsyncThunk('listings/fetchOne', async (id, { r
 export const fetchMine = createAsyncThunk('listings/fetchMine', async (_, { rejectWithValue }) => {
   try {
     return (await api.get('/listings/mine')).data.listings;
+  } catch (e) {
+    return rejectWithValue(errMsg(e));
+  }
+});
+
+export const fetchFavorites = createAsyncThunk('listings/fetchFavorites', async (_, { rejectWithValue }) => {
+  try {
+    return (await api.get('/listings/favorites')).data.listings;
   } catch (e) {
     return rejectWithValue(errMsg(e));
   }
@@ -111,6 +122,7 @@ const listingsSlice = createSlice({
     error: null,
     current: null,
     mine: [],
+    favorites: [],
     inquiries: [],
   },
   reducers: {
@@ -153,6 +165,9 @@ const listingsSlice = createSlice({
     });
     b.addCase(fetchMine.fulfilled, (s, a) => {
       s.mine = a.payload;
+    });
+    b.addCase(fetchFavorites.fulfilled, (s, a) => {
+      s.favorites = a.payload;
     });
     b.addCase(fetchInquiries.fulfilled, (s, a) => {
       s.inquiries = a.payload;

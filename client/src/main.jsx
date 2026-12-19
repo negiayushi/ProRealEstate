@@ -6,6 +6,11 @@ import { store } from './store';
 import App from './App';
 import './index.css';
 
+// Apply the saved theme before the first paint so there is no flash of the wrong colours.
+const { theme, mode } = store.getState().ui;
+document.documentElement.dataset.theme = theme;
+document.documentElement.dataset.mode = mode;
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <Provider store={store}>

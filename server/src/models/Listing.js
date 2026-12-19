@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { PROPERTY_TYPES, AMENITIES } = require('../constants');
 
 const listingSchema = new mongoose.Schema(
   {
@@ -7,6 +8,8 @@ const listingSchema = new mongoose.Schema(
     description: { type: String, trim: true, maxlength: 4000, default: '' },
     address: { type: String, required: true, trim: true, maxlength: 250 },
     listingType: { type: String, enum: ['rent', 'sale'], required: true },
+    propertyType: { type: String, enum: PROPERTY_TYPES, default: 'apartment' },
+    amenities: { type: [{ type: String, enum: AMENITIES }], default: [] },
     price: { type: Number, required: true, min: 0 },
     furnished: { type: Boolean, default: false },
     bedrooms: { type: Number, min: 0, max: 50, default: 1 },
@@ -34,6 +37,8 @@ const listingSchema = new mongoose.Schema(
 listingSchema.index({ location: '2dsphere' });
 // Compound index: covers the rent/sale + furnished filters and price range/sorting.
 listingSchema.index({ listingType: 1, furnished: 1, price: 1 });
+// Compound index: covers the property type filter combined with rent/sale and price.
+listingSchema.index({ propertyType: 1, listingType: 1, price: 1 });
 
 // Shape one listing as a GeoJSON Feature for the map layer.
 listingSchema.methods.toFeature = function () {
@@ -46,6 +51,8 @@ listingSchema.methods.toFeature = function () {
       title: this.title,
       address: this.address,
       listingType: this.listingType,
+      propertyType: this.propertyType,
+      amenities: this.amenities,
       price: this.price,
       furnished: this.furnished,
       bedrooms: this.bedrooms,

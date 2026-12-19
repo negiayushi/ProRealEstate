@@ -1,7 +1,9 @@
 const express = require('express');
 const Listing = require('../models/Listing');
 const Inquiry = require('../models/Inquiry');
+const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
+const { s, num, buildFilter, parseListingBody, parseIds } = require('../utils/listingQuery');
 
 const router = express.Router();
 const SORTS = {
@@ -9,7 +11,6 @@ const SORTS = {
   price_asc: { price: 1 },
   price_desc: { price: -1 },
 };
-const { s, num, buildFilter, parseListingBody } = require('../utils/listingQuery');
 
 async function loadOwned(req, res) {
   const listing = await Listing.findById(req.params.id);
@@ -63,6 +64,30 @@ router.get('/mine', requireAuth, async (req, res, next) => {
   }
 });
 
+// Listings the logged-in user saved with the heart button
+router.get('/favorites', requireAuth, async (req, res, next) => {
+  try {
+    const listings = await Listing.find({ _id: { $in: req.user.favorites } })
+      .sort(SORTS.newest)
+      .populate('owner', 'name');
+    res.json({ listings });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Several listings by id, in the order asked (powers Compare and Recently viewed)
+router.get('/batch', async (req, res, next) => {
+  try {
+    const ids = parseIds(req.query.ids, 10);
+    const found = await Listing.find({ _id: { $in: ids } }).populate('owner', 'name');
+    const byId = new Map(found.map((l) => [String(l._id), l]));
+    res.json({ listings: ids.map((id) => byId.get(id)).filter(Boolean) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/inquiries/received', requireAuth, async (req, res, next) => {
   try {
     const inquiries = await Inquiry.find({ landlord: req.user._id })
@@ -111,8 +136,36 @@ router.delete('/:id', requireAuth, async (req, res, next) => {
   try {
     const listing = await loadOwned(req, res);
     if (!listing) return;
-    await Promise.all([listing.deleteOne(), Inquiry.deleteMany({ listing: listing._id })]);
+    await Promise.all([
+      listing.deleteOne(),
+      Inquiry.deleteMany({ listing: listing._id }),
+      User.updateMany({ favorites: listing._id }, { $pull: { favorites: listing._id } }),
+    ]);
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Save / unsave a listing (the heart button). Both return the user's full favorites list.
+router.post('/:id/favorite', requireAuth, async (req, res, next) => {
+  try {
+    if (!(await Listing.exists({ _id: req.params.id }))) return res.status(404).json({ message: 'Listing not found' });
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $addToSet: { favorites: req.params.id } },
+      { new: true }
+    );
+    res.json({ favorites: user.favorites.map(String) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/:id/favorite', requireAuth, async (req, res, next) => {
+  try {
+    const user = await User.findByIdAndUpdate(req.user._id, { $pull: { favorites: req.params.id } }, { new: true });
+    res.json({ favorites: user.favorites.map(String) });
   } catch (err) {
     next(err);
   }

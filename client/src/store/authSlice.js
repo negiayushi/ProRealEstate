@@ -29,6 +29,17 @@ export const logout = createAsyncThunk('auth/logout', async () => {
   await api.post('/auth/logout');
 });
 
+// Heart button: save the listing if it isn't saved yet, otherwise remove it.
+export const toggleFavorite = createAsyncThunk('auth/toggleFavorite', async (id, { getState, rejectWithValue }) => {
+  try {
+    const saved = (getState().auth.user?.favorites ?? []).includes(id);
+    const res = saved ? await api.delete(`/listings/${id}/favorite`) : await api.post(`/listings/${id}/favorite`);
+    return res.data.favorites;
+  } catch (e) {
+    return rejectWithValue(errMsg(e));
+  }
+});
+
 const authSlice = createSlice({
   name: 'auth',
   initialState: { user: null, checked: false, status: 'idle', error: null },
@@ -62,6 +73,9 @@ const authSlice = createSlice({
     });
     b.addCase(logout.fulfilled, (s) => {
       s.user = null;
+    });
+    b.addCase(toggleFavorite.fulfilled, (s, a) => {
+      if (s.user) s.user.favorites = a.payload;
     });
   },
 });

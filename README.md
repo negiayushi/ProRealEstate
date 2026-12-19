@@ -17,9 +17,15 @@ A full-stack property listing platform. Users can create, read, update and delet
 
 - **Listings CRUD:** create, view, edit and delete your own listings; only the owner can change or remove one.
 - **Authentication:** register and log in with bcrypt-hashed passwords and a JWT in an httpOnly cookie, plus rate limiting on auth routes and Helmet security headers.
-- **Search:** filter by place (within N km), rent or sale, furnished or unfurnished, price range, and sort order. Results appear as cards and as map pins (blue for rent, green for sale).
+- **Search:** filter by place (within N km), rent or sale, property type, furnished or unfurnished, price range, amenities, and sort order. Results appear as cards or a list, and as map pins.
+- **Property types and amenities:** apartment, house, villa, studio, PG and plot, with amenity chips (parking, gym, pool, pet friendly and more).
+- **Saved homes:** heart any listing and find it again under Saved.
+- **Compare:** pick up to 3 homes and see price, size, price per sq ft and amenities side by side.
+- **EMI calculator:** on every sale listing; rentals show yearly cost instead.
+- **Recently viewed, share link, quick category tiles.**
+- **Themes:** rose (default), lavender and peach, each with dark mode. Layouts: grid, list and map.
 - **Contact landlords:** send a message from any listing; landlords read them under My listings.
-- **Faster search:** a `2dsphere` index serves location queries, and a compound index on `listingType`, `furnished` and `price` serves the filters.
+- **Faster search:** a `2dsphere` index serves location queries, and compound indexes on `listingType`, `furnished`, `propertyType` and `price` serve the filters.
 
 ## Project layout
 
@@ -57,11 +63,14 @@ Without a Maps key the app still works (list search, forms, manual coordinates);
 | --- | --- | --- |
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Sets or clears the session cookie |
 | GET | `/api/auth/me` | Current user |
-| GET | `/api/listings` | Paginated search. Query: `listingType`, `furnished`, `minPrice`, `maxPrice`, `lat`, `lng`, `radiusKm`, `sort`, `page`, `limit` |
+| GET | `/api/listings` | Paginated search. Query: `listingType`, `propertyType`, `amenities`, `furnished`, `minPrice`, `maxPrice`, `lat`, `lng`, `radiusKm`, `sort`, `page`, `limit` |
 | GET | `/api/listings/geojson` | Same filters, returned as a GeoJSON `FeatureCollection` |
 | GET | `/api/listings/:id` | One listing |
 | POST, PUT, DELETE | `/api/listings`, `/api/listings/:id` | Auth required; owner only for PUT and DELETE |
 | GET | `/api/listings/mine` | Your listings |
+| GET | `/api/listings/favorites` | Listings you saved |
+| POST, DELETE | `/api/listings/:id/favorite` | Save or unsave a listing |
+| GET | `/api/listings/batch?ids=a,b,c` | Up to 10 listings by id (Compare, Recently viewed) |
 | POST | `/api/listings/:id/contact` | Message the landlord |
 | GET | `/api/listings/inquiries/received` | Messages sent to you |
 

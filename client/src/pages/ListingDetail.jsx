@@ -2,9 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchListing, clearCurrent, sendInquiry } from '../store/listingsSlice';
+import { addRecent } from '../store/uiSlice';
 import { formatPrice, listingToGeoJSON } from '../format';
+import { typeInfo } from '../constants';
 import MapView from '../components/MapView';
 import MapsGate from '../components/MapsGate';
+import HeartButton from '../components/HeartButton';
+import ShareButton from '../components/ShareButton';
+import EmiCalculator from '../components/EmiCalculator';
+import { AmenityChips } from '../components/Chips';
 
 function ContactForm({ listing }) {
   const dispatch = useDispatch();
@@ -60,6 +66,7 @@ export default function ListingDetail() {
   const { current: listing, error } = useSelector((s) => s.listings);
 
   useEffect(() => {
+    dispatch(addRecent(id));
     dispatch(fetchListing(id));
     return () => {
       dispatch(clearCurrent());
@@ -71,22 +78,40 @@ export default function ListingDetail() {
   if (error && !listing) return <main className="page"><p className="error">{error}</p></main>;
   if (!listing) return <main className="page"><p className="muted">Loading…</p></main>;
 
+  const type = typeInfo(listing.propertyType);
+  const isPlot = listing.propertyType === 'plot';
+
   return (
     <main className="page detail">
       <Link to="/" className="muted">← Back to search</Link>
       {listing.imageUrl && <img className="detail-img" src={listing.imageUrl} alt="" />}
-      <div className="badges">
-        <span className={`badge ${listing.listingType}`}>{listing.listingType === 'rent' ? 'For rent' : 'For sale'}</span>
-        {listing.furnished && <span className="badge neutral">Furnished</span>}
+      <div className="detail-head">
+        <div className="badges">
+          <span className={`badge ${listing.listingType}`}>{listing.listingType === 'rent' ? 'For rent' : 'For sale'}</span>
+          <span className="badge type">
+            {type.icon} {type.label}
+          </span>
+          {listing.furnished && <span className="badge neutral">Furnished</span>}
+        </div>
+        <div className="detail-actions">
+          <ShareButton title={listing.title} />
+          <HeartButton id={listing._id} inline />
+        </div>
       </div>
       <h1>{listing.title}</h1>
       <p className="muted">{listing.address}</p>
       <p className="price big">{formatPrice(listing.price, listing.listingType)}</p>
       <p>
-        {listing.bedrooms} bedrooms · {listing.bathrooms} bathrooms
-        {listing.areaSqft ? ` · ${listing.areaSqft} sq ft` : ''}
+        {isPlot
+          ? listing.areaSqft
+            ? `${listing.areaSqft} sq ft`
+            : ''
+          : `${listing.bedrooms} bedrooms · ${listing.bathrooms} bathrooms${listing.areaSqft ? ` · ${listing.areaSqft} sq ft` : ''}`}
       </p>
+      <AmenityChips values={listing.amenities} />
       {listing.description && <p className="description">{listing.description}</p>}
+
+      <EmiCalculator price={listing.price} listingType={listing.listingType} />
 
       <MapsGate>
         <MapView geojson={geojson} height={260} />

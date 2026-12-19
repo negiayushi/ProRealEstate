@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildFilter, parseListingBody } = require('../src/utils/listingQuery');
+const { buildFilter, parseListingBody, parseIds } = require('../src/utils/listingQuery');
 
 test('buildFilter: empty query gives an empty filter', () => {
   assert.deepEqual(buildFilter({}), {});
@@ -63,4 +63,34 @@ test('parseListingBody: whitelists fields and builds a GeoJSON Point', () => {
 
 test('parseListingBody: no coordinates means no location key', () => {
   assert.equal(parseListingBody({ title: 'x' }).location, undefined);
+});
+
+test('buildFilter: property type must be a known value', () => {
+  assert.equal(buildFilter({ propertyType: 'villa' }).propertyType, 'villa');
+  assert.equal(buildFilter({ propertyType: 'castle' }).propertyType, undefined);
+});
+
+test('buildFilter: amenities require ALL listed values and drop unknown ones', () => {
+  const f = buildFilter({ amenities: 'parking, gym,unicorn' });
+  assert.deepEqual(f.amenities, { $all: ['parking', 'gym'] });
+  assert.equal(buildFilter({ amenities: 'unicorn' }).amenities, undefined);
+  assert.equal(buildFilter({ amenities: ['parking'] }).amenities, undefined); // array injection ignored
+});
+
+test('parseListingBody: keeps property type and cleans amenities', () => {
+  const out = parseListingBody({
+    propertyType: 'studio',
+    amenities: ['wifi', 'wifi', 'hacker', 7, 'lift'],
+  });
+  assert.equal(out.propertyType, 'studio');
+  assert.deepEqual(out.amenities, ['wifi', 'lift']);
+});
+
+test('parseIds: keeps valid unique ids, drops junk, respects the cap', () => {
+  const a = 'a'.repeat(24);
+  const b = '0123456789abcdef01234567';
+  assert.deepEqual(parseIds(`${a}, ${b},${a},nope,123`), [a, b]);
+  assert.deepEqual(parseIds(undefined), []);
+  assert.deepEqual(parseIds(['x']), []);
+  assert.equal(parseIds(Array.from({ length: 30 }, (_, i) => i.toString(16).padStart(24, '0')).join(','), 10).length, 10);
 });

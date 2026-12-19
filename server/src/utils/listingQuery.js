@@ -1,3 +1,5 @@
+const { PROPERTY_TYPES, AMENITIES } = require('../constants');
+
 const EARTH_RADIUS_KM = 6378.1;
 
 // Query-string values can arrive as arrays or objects; only accept plain strings.
@@ -7,13 +9,26 @@ const num = (v) => {
   return Number.isFinite(x) ? x : undefined;
 };
 
-// Build a Mongo filter from the search form: rent/sale, furnished, price range, and
-// "within N km of this point". The geo clause uses the 2dsphere index and the
-// type/furnished/price clauses use the compound index.
+// Keep only known amenity names, without duplicates.
+const cleanAmenities = (list) => [...new Set(list.filter((a) => typeof a === 'string' && AMENITIES.includes(a)))];
+
+// Build a Mongo filter from the search form: rent/sale, property type, amenities, furnished,
+// price range, and "within N km of this point". The geo clause uses the 2dsphere index and the
+// type/furnished/price clauses use the compound indexes.
 function buildFilter(q) {
   const f = {};
   const type = s(q.listingType);
   if (type === 'rent' || type === 'sale') f.listingType = type;
+
+  const propertyType = s(q.propertyType);
+  if (propertyType && PROPERTY_TYPES.includes(propertyType)) f.propertyType = propertyType;
+
+  // ?amenities=parking,gym  means the listing must have ALL of them
+  const amenities = s(q.amenities);
+  if (amenities) {
+    const wanted = cleanAmenities(amenities.split(',').map((a) => a.trim()));
+    if (wanted.length) f.amenities = { $all: wanted };
+  }
 
   const furnished = s(q.furnished);
   if (furnished === 'true') f.furnished = true;
@@ -44,6 +59,7 @@ function parseListingBody(b) {
     description: text(b.description),
     address: text(b.address),
     listingType: text(b.listingType),
+    propertyType: text(b.propertyType),
     price: num(String(b.price ?? '')),
     furnished: b.furnished === true || b.furnished === 'true',
     bedrooms: num(String(b.bedrooms ?? '')),
@@ -51,6 +67,7 @@ function parseListingBody(b) {
     areaSqft: num(String(b.areaSqft ?? '')),
     imageUrl: text(b.imageUrl) || undefined,
   };
+  if (Array.isArray(b.amenities)) out.amenities = cleanAmenities(b.amenities);
   const lat = num(String(b.lat ?? ''));
   const lng = num(String(b.lng ?? ''));
   if (lat !== undefined && lng !== undefined) out.location = { type: 'Point', coordinates: [lng, lat] };
@@ -58,4 +75,11 @@ function parseListingBody(b) {
   return out;
 }
 
-module.exports = { s, num, buildFilter, parseListingBody };
+// "id1,id2,id3" -> unique, valid 24-hex ids, at most `max` of them (used by compare and recently viewed).
+function parseIds(value, max = 10) {
+  if (typeof value !== 'string') return [];
+  const ids = value.split(',').map((x) => x.trim()).filter((x) => /^[a-f\d]{24}$/i.test(x));
+  return [...new Set(ids)].slice(0, max);
+}
+
+module.exports = { s, num, buildFilter, parseListingBody, parseIds };

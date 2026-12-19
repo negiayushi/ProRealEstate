@@ -1,18 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setFilters, resetFilters } from '../store/listingsSlice';
+import { PROPERTY_TYPES } from '../constants';
+import { AmenityPicker } from './Chips';
 
-// Rent/sale, furnished and price filters. Apply writes them to the store, which re-runs the search.
+const pick = (f) => ({
+  listingType: f.listingType,
+  propertyType: f.propertyType,
+  amenities: f.amenities,
+  furnished: f.furnished,
+  minPrice: f.minPrice,
+  maxPrice: f.maxPrice,
+  sort: f.sort,
+});
+
+// Rent/sale, property type, furnished, price, amenities and sort. Apply writes them to the
+// store, which re-runs the search.
 export default function Filters() {
   const dispatch = useDispatch();
   const f = useSelector((s) => s.listings.filters);
-  const [local, setLocal] = useState({
-    listingType: f.listingType,
-    furnished: f.furnished,
-    minPrice: f.minPrice,
-    maxPrice: f.maxPrice,
-    sort: f.sort,
-  });
+  const [local, setLocal] = useState(pick(f));
+  useEffect(() => {
+    setLocal(pick(f));
+  }, [f]);
   const change = (e) => setLocal({ ...local, [e.target.name]: e.target.value });
 
   const apply = (e) => {
@@ -21,7 +31,7 @@ export default function Filters() {
   };
   const reset = () => {
     dispatch(resetFilters());
-    setLocal({ listingType: '', furnished: '', minPrice: '', maxPrice: '', sort: 'newest' });
+    setLocal({ listingType: '', propertyType: '', amenities: [], furnished: '', minPrice: '', maxPrice: '', sort: 'newest' });
   };
 
   return (
@@ -32,6 +42,17 @@ export default function Filters() {
           <option value="">Rent or sale</option>
           <option value="rent">For rent</option>
           <option value="sale">For sale</option>
+        </select>
+      </label>
+      <label>
+        Property
+        <select name="propertyType" value={local.propertyType} onChange={change}>
+          <option value="">Any property</option>
+          {PROPERTY_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.icon} {t.label}
+            </option>
+          ))}
         </select>
       </label>
       <label>
@@ -58,6 +79,10 @@ export default function Filters() {
           <option value="price_desc">Price: high to low</option>
         </select>
       </label>
+      <div className="amenity-row">
+        <span className="field-label">Must have</span>
+        <AmenityPicker value={local.amenities} onChange={(amenities) => setLocal({ ...local, amenities })} />
+      </div>
       <div className="filter-actions">
         <button className="btn primary">Apply</button>
         <button type="button" className="btn" onClick={reset}>

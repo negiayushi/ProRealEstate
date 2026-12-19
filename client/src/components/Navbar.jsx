@@ -1,9 +1,11 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../store/authSlice';
+import ThemeSwitcher from './ThemeSwitcher';
 
 export default function Navbar() {
   const user = useSelector((s) => s.auth.user);
+  const compareCount = useSelector((s) => s.ui.compare.length);
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -15,12 +17,17 @@ export default function Navbar() {
   return (
     <header className="navbar">
       <Link to="/" className="brand">
+        <span className="brand-flower" aria-hidden="true">
+          ✿
+        </span>
         Pro<span>RealEstate</span>
       </Link>
       <nav>
         <NavLink to="/">Browse</NavLink>
+        <NavLink to="/compare">⇄ Compare{compareCount > 0 ? ` (${compareCount})` : ''}</NavLink>
         {user ? (
           <>
+            <NavLink to="/saved">♡ Saved</NavLink>
             <NavLink to="/my-listings">My listings</NavLink>
             <Link to="/listings/new" className="btn primary">
               + New listing
@@ -38,6 +45,7 @@ export default function Navbar() {
             </Link>
           </>
         )}
+        <ThemeSwitcher />
       </nav>
     </header>
   );

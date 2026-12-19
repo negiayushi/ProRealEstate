@@ -4,11 +4,15 @@ import { useDispatch } from 'react-redux';
 import { fetchListing, saveListing } from '../store/listingsSlice';
 import LocationPicker from '../components/LocationPicker';
 import MapsGate from '../components/MapsGate';
+import { AmenityPicker } from '../components/Chips';
+import { PROPERTY_TYPES } from '../constants';
 import { geocode } from '../geocode';
 
 const EMPTY = {
   title: '',
   listingType: 'rent',
+  propertyType: 'apartment',
+  amenities: [],
   price: '',
   furnished: false,
   bedrooms: 1,
@@ -67,6 +71,8 @@ export default function ListingForm() {
         setForm({
           title: l.title,
           listingType: l.listingType,
+          propertyType: l.propertyType ?? 'apartment',
+          amenities: l.amenities ?? [],
           price: l.price,
           furnished: l.furnished,
           bedrooms: l.bedrooms ?? 1,
@@ -108,17 +114,27 @@ export default function ListingForm() {
         </label>
         <div className="row">
           <label>
-            Type
+            Listing type
             <select name="listingType" value={form.listingType} onChange={change}>
               <option value="rent">For rent (per month)</option>
               <option value="sale">For sale</option>
             </select>
           </label>
           <label>
-            Price (INR)
-            <input name="price" type="number" min="0" value={form.price} onChange={change} required />
+            Property type
+            <select name="propertyType" value={form.propertyType} onChange={change}>
+              {PROPERTY_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.icon} {t.label}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
+        <label>
+          Price (INR)
+          <input name="price" type="number" min="0" value={form.price} onChange={change} required />
+        </label>
         <div className="row">
           <label>
             Bedrooms
@@ -136,6 +152,12 @@ export default function ListingForm() {
         <label className="check">
           <input name="furnished" type="checkbox" checked={form.furnished} onChange={change} /> Furnished
         </label>
+
+        <div>
+          <span className="field-label">Amenities</span>
+          <AmenityPicker value={form.amenities} onChange={(amenities) => setForm((f) => ({ ...f, amenities }))} />
+        </div>
+
         <label>
           Photo URL (optional)
           <input name="imageUrl" type="url" value={form.imageUrl} onChange={change} placeholder="https://…" />
